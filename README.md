@@ -2,8 +2,8 @@
 
 A modern, Liquid Glass–inspired **Ludo** strategy web game engineered with vanilla HTML5, layered CSS, and modular ES6 JavaScript—featuring a true 3D tumbling cube die, step-by-step pawn hop physics, Quick / Classic / Rapid Start modes, 3-tier heuristic AI opponents, automatic match save & resume, and a zero-asset procedural Web Audio synthesizer with toggleable lounge music.
 
-**Live Demo:** [https://ludo-royal-game.netlify.app](https://ludo-royal-game.netlify.app)
-**Android App (.apk):** [Download Ludo Royal APK (v1.0.0)](https://github.com/Satyamjha108/ludo-royal/releases/download/v1.0.0/ludo-royal.apk) — *Lightweight offline Android build, zero permissions required.*
+**Live Website:** [https://satyamjha108.github.io/ludo-royal/](https://satyamjha108.github.io/ludo-royal/)
+**Android App (.apk):** [Download Ludo Royal APK (v2.0.0)](https://github.com/Satyamjha108/ludo-royal/releases/download/v2.0.0/ludo-royal-v2.0.apk) — *Lightweight offline Android build, zero permissions required.*
 
 ---
 
