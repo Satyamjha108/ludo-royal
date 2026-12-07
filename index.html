@@ -1,45 +1,55 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="obsidian">
+<html lang="en" data-theme="liquid-dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Ludo Royal — A tactile tabletop Ludo game featuring smart AI opponents, step-by-step pawn physics, procedural Web Audio SFX, and 2–4 player modes. Built by Satyam Jha.">
-  <title>Ludo Royal · Tabletop Strategy Game</title>
+  <meta name="description" content="Ludo Royal — Apple Liquid Glass tabletop Ludo game with 3D tumbling die, tactical AI bots, Quick/Classic modes, and Web Audio SFX. Crafted by Satyam Jha.">
+  <title>Ludo Royal · Liquid Glass Edition</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+  <div class="ambient-mesh" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
   <canvas id="confetti-canvas" aria-hidden="true" hidden></canvas>
 
   <div class="app-shell">
-    <header class="topbar">
+    <header class="topbar glass-surface">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">👑</span>
         <div>
-          <h1>Ludo Royal</h1>
-          <p class="brand-sub">Tactical Tabletop Edition</p>
+          <div class="brand-row">
+            <h1>Ludo Royal</h1>
+            <span class="mode-pill" id="mode-pill">Classic · 4 Pawns to Win</span>
+          </div>
+          <p class="brand-sub">Liquid Glass Tabletop Studio</p>
         </div>
       </div>
 
       <nav class="toolbar" aria-label="Game controls">
         <button type="button" class="tool-btn primary" id="new-match-btn">New Match</button>
-        <button type="button" class="tool-btn" id="speed-btn" aria-pressed="false">▶ 1× Speed</button>
-        <button type="button" class="tool-btn" id="mute-btn" aria-pressed="false">🔊 Sound</button>
-        <button type="button" class="tool-btn" id="theme-btn">☀️ Classic Board</button>
+        <button type="button" class="tool-btn" id="speed-btn" aria-pressed="false">▶ 1×</button>
+        <button type="button" class="tool-btn" id="stats-btn">Stats</button>
+        <button type="button" class="tool-btn" id="theme-btn">☀️ Light Glass</button>
         <button type="button" class="tool-btn" id="rules-btn">Rules</button>
+        <button type="button" class="tool-btn icon-only" id="mute-btn" aria-pressed="false" aria-label="Mute sound">🔊</button>
       </nav>
     </header>
 
     <main class="arena">
       <section class="board-stage" aria-label="Ludo game board">
-        <div class="board-frame">
+        <div class="board-frame glass-surface" id="board-frame">
           <div class="ludo-board" id="ludo-board" role="region" aria-label="15 by 15 Ludo board"></div>
         </div>
       </section>
 
       <aside class="hud-panel" aria-label="Match dashboard">
         <div class="roster-grid">
-          <article class="roster-card" id="roster-0" data-color="red">
+          <article class="roster-card glass-surface" id="roster-0" data-color="red">
             <div class="roster-head">
               <span class="dot dot-red" aria-hidden="true"></span>
               <span class="roster-name">Red</span>
@@ -51,7 +61,7 @@
             </div>
           </article>
 
-          <article class="roster-card" id="roster-1" data-color="green">
+          <article class="roster-card glass-surface" id="roster-1" data-color="green">
             <div class="roster-head">
               <span class="dot dot-green" aria-hidden="true"></span>
               <span class="roster-name">Emerald</span>
@@ -63,7 +73,7 @@
             </div>
           </article>
 
-          <article class="roster-card" id="roster-2" data-color="yellow">
+          <article class="roster-card glass-surface" id="roster-2" data-color="yellow">
             <div class="roster-head">
               <span class="dot dot-yellow" aria-hidden="true"></span>
               <span class="roster-name">Amber</span>
@@ -75,7 +85,7 @@
             </div>
           </article>
 
-          <article class="roster-card" id="roster-3" data-color="blue">
+          <article class="roster-card glass-surface" id="roster-3" data-color="blue">
             <div class="roster-head">
               <span class="dot dot-blue" aria-hidden="true"></span>
               <span class="roster-name">Cobalt</span>
@@ -88,25 +98,42 @@
           </article>
         </div>
 
-        <section class="control-dock" aria-label="Dice and move actions">
+        <section class="control-dock glass-surface" aria-label="Dice and move actions">
           <div class="dice-pod">
-            <button type="button" class="dice-btn" id="dice-btn" data-color="red" aria-label="Roll dice">
-              <span class="die-face" id="die-face" aria-hidden="true"></span>
+            <button type="button" class="dice-btn" id="dice-btn" data-color="red" aria-label="Roll 3D dice">
+              <span class="dice-scene" aria-hidden="true">
+                <span class="dice-cube" id="dice-cube">
+                  <span class="cube-face face-1"><span class="p c"></span></span>
+                  <span class="cube-face face-2"><span class="p tl"></span><span class="p br"></span></span>
+                  <span class="cube-face face-3"><span class="p tl"></span><span class="p c"></span><span class="p br"></span></span>
+                  <span class="cube-face face-4"><span class="p tl"></span><span class="p tr"></span><span class="p bl"></span><span class="p br"></span></span>
+                  <span class="cube-face face-5"><span class="p tl"></span><span class="p tr"></span><span class="p c"></span><span class="p bl"></span><span class="p br"></span></span>
+                  <span class="cube-face face-6"><span class="p tl"></span><span class="p tr"></span><span class="p ml"></span><span class="p mr"></span><span class="p bl"></span><span class="p br"></span></span>
+                </span>
+              </span>
             </button>
-            <span class="dice-hint" id="dice-hint">Roll (Space)</span>
+            <span class="dice-hint" id="dice-hint">Tap or Space</span>
           </div>
 
           <div class="action-pod">
             <div class="status-banner" id="status-banner">Red's turn — Roll the die!</div>
             <div class="token-tray" id="token-tray" role="group" aria-label="Movable pawns"></div>
-            <div class="roll-strip">
-              <span class="strip-label">Recent</span>
-              <div class="roll-history" id="roll-history"></div>
+            <div class="dock-bottom-row">
+              <div class="roll-strip">
+                <span class="strip-label">Rolls</span>
+                <div class="roll-history" id="roll-history"></div>
+              </div>
+              <div class="emote-bar" role="group" aria-label="Quick reactions">
+                <button type="button" class="emote-btn" data-emote="🔥" aria-label="Send fire reaction">🔥</button>
+                <button type="button" class="emote-btn" data-emote="😎" aria-label="Send cool reaction">😎</button>
+                <button type="button" class="emote-btn" data-emote="😂" aria-label="Send laugh reaction">😂</button>
+                <button type="button" class="emote-btn" data-emote="🍀" aria-label="Send luck reaction">🍀</button>
+              </div>
             </div>
           </div>
         </section>
 
-        <section class="feed-card" aria-label="Match telemetry">
+        <section class="feed-card glass-surface" aria-label="Match telemetry">
           <div class="feed-head">
             <h2>Match Feed</h2>
             <span class="kbd-hint"><kbd>Space</kbd> Roll · <kbd>1–4</kbd> Pawn · <kbd>M</kbd> Mute</span>
@@ -126,7 +153,7 @@
   <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Match Setup Dialog -->
-  <dialog id="setup-dialog" class="game-dialog" closedby="any" aria-labelledby="setup-title">
+  <dialog id="setup-dialog" class="game-dialog glass-dialog" closedby="any" aria-labelledby="setup-title">
     <div class="dialog-header">
       <h1 id="setup-title">Configure Match</h1>
       <form method="dialog">
@@ -189,6 +216,11 @@
         </div>
       </div>
 
+      <label class="toggle-option" for="rule-quick-mode">
+        <input type="checkbox" id="rule-quick-mode">
+        <span>Quick Match Mode (first to get 2 pawns home wins)</span>
+      </label>
+
       <label class="toggle-option" for="rule-three-sixes">
         <input type="checkbox" id="rule-three-sixes" checked>
         <span>Classic 3-Sixes Rule (rolling three 6s in a row forfeits turn)</span>
@@ -202,8 +234,32 @@
     </form>
   </dialog>
 
+  <!-- Career Stats Dialog -->
+  <dialog id="stats-dialog" class="game-dialog glass-dialog" closedby="any" aria-labelledby="stats-title">
+    <div class="dialog-header">
+      <h1 id="stats-title">Player Career Stats</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-close" aria-label="Close stats">✕</button>
+      </form>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-tile"><span class="stat-val" id="stat-matches">0</span><span class="stat-lbl">Matches</span></div>
+      <div class="stat-tile"><span class="stat-val" id="stat-wins">0</span><span class="stat-lbl">Wins</span></div>
+      <div class="stat-tile"><span class="stat-val" id="stat-winrate">0%</span><span class="stat-lbl">Win Rate</span></div>
+      <div class="stat-tile"><span class="stat-val" id="stat-streak">0</span><span class="stat-lbl">Best Streak</span></div>
+      <div class="stat-tile"><span class="stat-val" id="stat-captures">0</span><span class="stat-lbl">Captures</span></div>
+      <div class="stat-tile"><span class="stat-val" id="stat-sixes">0</span><span class="stat-lbl">Sixes Rolled</span></div>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="tool-btn" id="reset-career-btn">Reset Stats</button>
+      <form method="dialog">
+        <button type="submit" class="tool-btn primary" autofocus>Done</button>
+      </form>
+    </div>
+  </dialog>
+
   <!-- Rules Dialog -->
-  <dialog id="rules-dialog" class="game-dialog" closedby="any" aria-labelledby="rules-title">
+  <dialog id="rules-dialog" class="game-dialog glass-dialog" closedby="any" aria-labelledby="rules-title">
     <div class="dialog-header">
       <h1 id="rules-title">How to Play Ludo Royal</h1>
       <form method="dialog">
@@ -214,9 +270,8 @@
       <li><strong>Deploy Pawns:</strong> Roll a <strong>6</strong> to bring a pawn out of your Home Yard onto your colored launch arrow.</li>
       <li><strong>Bonus Rolls:</strong> Earn an immediate bonus roll whenever you roll a <strong>6</strong>, <strong>capture</strong> an opponent, or reach the <strong>Center Crown</strong>.</li>
       <li><strong>Safe Stars:</strong> Colored launch squares and ★ Star tiles protect all pawns from capture.</li>
-      <li><strong>Captures:</strong> Landing on an opponent's pawn on a normal tile sends it back to its Yard.</li>
-      <li><strong>Exact Finish:</strong> You need the exact dice count to step into your colored Center Triangle. First player to get all 4 pawns home wins!</li>
-      <li><strong>Shortcuts:</strong> Press <kbd>Space</kbd> to roll, <kbd>1–4</kbd> to choose a highlighted pawn, and <kbd>M</kbd> to mute audio.</li>
+      <li><strong>Quick vs Classic:</strong> Classic requires all 4 pawns in the Center Crown; Quick Mode finishes in half the time with 2 pawns!</li>
+      <li><strong>Shortcuts:</strong> Press <kbd>Space</kbd> to roll, <kbd>1–4</kbd> to choose a glowing pawn, and <kbd>M</kbd> to mute audio.</li>
     </ul>
     <div class="dialog-actions">
       <form method="dialog">
@@ -226,7 +281,7 @@
   </dialog>
 
   <!-- Victory Podium Dialog -->
-  <dialog id="victory-dialog" class="game-dialog" closedby="any" aria-labelledby="victory-headline">
+  <dialog id="victory-dialog" class="game-dialog glass-dialog" closedby="any" aria-labelledby="victory-headline">
     <div class="dialog-header">
       <h1 id="victory-headline">Victory!</h1>
       <form method="dialog">

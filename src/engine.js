@@ -59,13 +59,13 @@ export class LudoEngine {
     this.configure(config);
   }
 
-  configure({ seats, threeSixesForfeit = true } = {}) {
+  configure({ seats, threeSixesForfeit = true, quickMode = false } = {}) {
     const sourceSeats = seats || DEFAULT_SEATS;
     this.seats = sourceSeats.map((s, idx) => ({
       id: idx,
       color: DEFAULT_SEATS[idx].color,
       name: (s.name || DEFAULT_SEATS[idx].name).trim().slice(0, 14) || DEFAULT_SEATS[idx].name,
-      type: s.type || 'off' // 'human' | 'ai' | 'off'
+      type: s.type || 'off'
     }));
 
     this.activeSeatIds = this.seats.filter((s) => s.type !== 'off').map((s) => s.id);
@@ -76,6 +76,8 @@ export class LudoEngine {
     }
 
     this.threeSixesForfeit = Boolean(threeSixesForfeit);
+    this.quickMode = Boolean(quickMode);
+    this.winGoalCount = this.quickMode ? 2 : 4;
     this.reset();
   }
 
@@ -96,9 +98,9 @@ export class LudoEngine {
     this.currentSeatPos = 0;
     this.currentPlayer = this.activeSeatIds[0];
     this.diceValue = 0;
-    this.phase = 'WAIT_ROLL'; // 'WAIT_ROLL' | 'WAIT_MOVE' | 'ANIMATING' | 'GAME_OVER'
+    this.phase = 'WAIT_ROLL';
     this.consecutiveSixes = 0;
-    this.rankings = []; // seatIds in finishing order
+    this.rankings = [];
     this.turnCount = 0;
   }
 
@@ -171,9 +173,6 @@ export class LudoEngine {
     };
   }
 
-  /**
-   * Computes intermediate states for smooth cell-by-cell hopping.
-   */
   getHopStates(from, to) {
     if (from === -1) return [0];
     const steps = [];
@@ -183,9 +182,6 @@ export class LudoEngine {
     return steps;
   }
 
-  /**
-   * Executes a validated token move and resolves captures, bonus turns, and finish ranking.
-   */
   applyMove(tokenIdx) {
     const playerIdx = this.currentPlayer;
     const from = this.tokens[playerIdx][tokenIdx];
@@ -222,8 +218,9 @@ export class LudoEngine {
       this.stats[playerIdx].finished += 1;
     }
 
+    const finishedCount = this.tokens[playerIdx].filter((s) => s === 56).length;
     let playerFinishedAll = false;
-    if (this.tokens[playerIdx].every((s) => s === 56) && !this.rankings.includes(playerIdx)) {
+    if (finishedCount >= this.winGoalCount && !this.rankings.includes(playerIdx)) {
       this.rankings.push(playerIdx);
       playerFinishedAll = true;
     }
@@ -280,9 +277,6 @@ export class LudoEngine {
     return this.currentPlayer;
   }
 
-  /**
-   * Tactical AI evaluator: scores each valid move by capture, safety, home entry, and danger avoidance.
-   */
   chooseAIMove(playerIdx = this.currentPlayer) {
     const valid = this.getValidMoves(playerIdx, this.diceValue);
     if (valid.length === 0) return null;
@@ -311,19 +305,15 @@ export class LudoEngine {
       let score = 0;
       const { from, to } = move;
 
-      // Exact center goal finish
       if (to === 56) score += 140;
 
-      // Entering private safe home column
       if (from <= 50 && to > 50 && to < 56) score += 75;
       else if (to > 50) score += 32 + to * 0.5;
 
-      // Unlocking from yard on a 6
       if (from === -1 && to === 0) score += 62;
 
       if (to >= 0 && to <= 50) {
         const destTrack = this.getTrackIndex(playerIdx, to);
-        // Check captures
         if (!SAFE_TRACK_INDICES.has(destTrack)) {
           for (const oppId of this.activeSeatIds) {
             if (oppId === playerIdx || this.rankings.includes(oppId)) continue;
@@ -335,25 +325,21 @@ export class LudoEngine {
             }
           }
         } else {
-          // Landing on safe star/pad
           score += 48;
         }
 
-        const threatsAfter = countThreatsAt(destTrack);
-        score -= threatsAfter * 22;
+        score -= countThreatsAt(destTrack) * 22;
       }
 
-      // Leaving a threatened cell or safe cell
       if (from >= 0 && from <= 50) {
         const srcTrack = this.getTrackIndex(playerIdx, from);
         if (SAFE_TRACK_INDICES.has(srcTrack)) {
-          score -= 14; // slightly reluctant to abandon safe spot unless capturing/finishing
+          score -= 14;
         } else {
           score += countThreatsAt(srcTrack) * 18;
         }
       }
 
-      // Progress tie-breaker
       score += Math.max(0, to) * 0.45 + Math.random() * 0.5;
 
       if (score > bestScore) {

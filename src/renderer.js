@@ -1,12 +1,13 @@
-import { TRACK, STAR_TRACK_INDICES, CENTER_FINISH_SPOTS } from './engine.js';
+import { TRACK, STAR_TRACK_INDICES } from './engine.js';
 
 const CELL_PCT = 100 / 15;
 
 export class LudoRenderer {
-  constructor(boardEl, confettiCanvas) {
+  constructor(boardEl, boardFrameEl, confettiCanvas) {
     this.boardEl = boardEl;
+    this.boardFrameEl = boardFrameEl;
     this.confettiCanvas = confettiCanvas;
-    this.tokenEls = new Map(); // "p-t" -> HTMLButtonElement
+    this.tokenEls = new Map();
     this.yardEls = [];
     this.ghostEl = null;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -47,7 +48,6 @@ export class LudoRenderer {
         else if (r >= 6 && r <= 8 && c >= 6 && c <= 8) cell.classList.add('center-cell');
         else cell.classList.add('track-cell');
 
-        // Home columns
         if (r === 7 && c >= 1 && c <= 5) cell.classList.add('path-red');
         if (c === 7 && r >= 1 && r <= 5) cell.classList.add('path-green');
         if (r === 7 && c >= 9 && c <= 13) cell.classList.add('path-yellow');
@@ -81,7 +81,6 @@ export class LudoRenderer {
     }
     this.boardEl.appendChild(gridFrag);
 
-    // 4 Corner Yard Overlays
     const yardConfigs = [
       { id: 0, top: 0, left: 0, color: 'red' },
       { id: 1, top: 0, left: 9, color: 'green' },
@@ -111,7 +110,6 @@ export class LudoRenderer {
       this.yardEls[cfg.id] = yard;
     });
 
-    // Center 3x3 True 4-Triangle SVG Crown
     const center = document.createElement('div');
     center.className = 'center-home-overlay';
     center.style.top = `${6 * CELL_PCT}%`;
@@ -126,13 +124,12 @@ export class LudoRenderer {
         <polygon points="0,100 100,100 50,50" fill="var(--c-blue)" />
         <line x1="0" y1="0" x2="100" y2="100" stroke="rgba(255,255,255,0.85)" stroke-width="2" />
         <line x1="100" y1="0" x2="0" y2="100" stroke="rgba(255,255,255,0.85)" stroke-width="2" />
-        <circle cx="50" cy="50" r="15" fill="#0f172a" stroke="#ffffff" stroke-width="2.5" />
+        <circle cx="50" cy="50" r="16" fill="rgba(15,23,42,0.88)" stroke="rgba(255,255,255,0.9)" stroke-width="2.5" />
         <path d="M43 54l2-7 5 3.5 5-3.5 2 7H43z" fill="#fbbf24" />
       </svg>
     `;
     this.boardEl.appendChild(center);
 
-    // Ghost landing preview ring
     this.ghostEl = document.createElement('div');
     this.ghostEl.className = 'ghost-preview';
     this.ghostEl.hidden = true;
@@ -148,7 +145,7 @@ export class LudoRenderer {
       el.className = `pawn pawn-${color}`;
       el.dataset.player = String(playerIdx);
       el.dataset.token = String(tokenIdx);
-      el.innerHTML = `<span class="pawn-cap" aria-hidden="true"></span>`;
+      el.innerHTML = `<span class="pawn-cap" aria-hidden="true"></span><span class="pawn-num" aria-hidden="true">${tokenIdx + 1}</span>`;
       this.boardEl.appendChild(el);
       this.tokenEls.set(key, el);
     }
@@ -159,7 +156,6 @@ export class LudoRenderer {
     const validMap = new Map(validMoves.map((m) => [m.tokenIdx, m]));
     const occupancy = new Map();
 
-    // Remove tokens of inactive seats
     for (const [key, el] of this.tokenEls.entries()) {
       const p = Number(key.split('-')[0]);
       if (!engine.activeSeatIds.includes(p)) {
@@ -203,11 +199,9 @@ export class LudoRenderer {
           el.onblur = null;
         }
 
-        // Base top/left centered in cell
         el.style.top = `${coords.r * CELL_PCT}%`;
         el.style.left = `${coords.c * CELL_PCT}%`;
 
-        // Track stacking on track & home cells
         if (state >= 0) {
           const occKey = `${coords.r.toFixed(1)},${coords.c.toFixed(1)}`;
           if (!occupancy.has(occKey)) occupancy.set(occKey, []);
@@ -220,7 +214,6 @@ export class LudoRenderer {
       }
     }
 
-    // Spread stacked tokens neatly
     for (const group of occupancy.values()) {
       if (group.length === 1) {
         group[0].style.setProperty('--stack-x', '0px');
@@ -271,7 +264,7 @@ export class LudoRenderer {
       const coords = engine.getCoords(playerIdx, s, tokenIdx);
       el.style.setProperty('--stack-x', '0px');
       el.style.setProperty('--stack-y', '0px');
-      el.style.setProperty('--stack-scale', '1.08');
+      el.style.setProperty('--stack-scale', '1.1');
       el.style.top = `${coords.r * CELL_PCT}%`;
       el.style.left = `${coords.c * CELL_PCT}%`;
       el.classList.remove('hop-pulse');
@@ -294,6 +287,35 @@ export class LudoRenderer {
     setTimeout(() => ring.remove(), 650);
   }
 
+  spawnBoardCallout(coords, text, variant = 'capture') {
+    if (this.reducedMotion || !coords) return;
+    const tag = document.createElement('div');
+    tag.className = `board-callout callout-${variant}`;
+    tag.textContent = text;
+    tag.style.top = `${coords.r * CELL_PCT}%`;
+    tag.style.left = `${coords.c * CELL_PCT}%`;
+    this.boardEl.appendChild(tag);
+    setTimeout(() => tag.remove(), 1100);
+  }
+
+  spawnEmote(yardIndex, emoji) {
+    if (this.reducedMotion) return;
+    const yard = this.yardEls[yardIndex];
+    if (!yard) return;
+    const bubble = document.createElement('div');
+    bubble.className = 'emote-bubble';
+    bubble.textContent = emoji;
+    yard.appendChild(bubble);
+    setTimeout(() => bubble.remove(), 1450);
+  }
+
+  shakeBoard() {
+    if (this.reducedMotion || !this.boardFrameEl) return;
+    this.boardFrameEl.classList.remove('board-shake');
+    void this.boardFrameEl.offsetWidth;
+    this.boardFrameEl.classList.add('board-shake');
+  }
+
   launchConfetti() {
     const canvas = this.confettiCanvas;
     if (!canvas || this.reducedMotion) return;
@@ -303,15 +325,15 @@ export class LudoRenderer {
     canvas.hidden = false;
 
     const colors = ['#ef4444', '#10b981', '#f59e0b', '#3b82f6', '#f8fafc'];
-    const particles = Array.from({ length: 130 }, () => ({
+    const particles = Array.from({ length: 140 }, () => ({
       x: Math.random() * canvas.width,
       y: -20 - Math.random() * 200,
       w: 6 + Math.random() * 6,
       h: 8 + Math.random() * 8,
-      vx: (Math.random() - 0.5) * 4,
+      vx: (Math.random() - 0.5) * 4.4,
       vy: 3 + Math.random() * 4.5,
       rot: Math.random() * Math.PI * 2,
-      vRot: (Math.random() - 0.5) * 0.2,
+      vRot: (Math.random() - 0.5) * 0.22,
       color: colors[Math.floor(Math.random() * colors.length)]
     }));
 
@@ -333,9 +355,8 @@ export class LudoRenderer {
         ctx.restore();
       }
       frame += 1;
-      if (alive && frame < 220) {
-        requestAnimationFrame(tick);
-      } else {
+      if (alive && frame < 230) requestAnimationFrame(tick);
+      else {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         canvas.hidden = true;
       }
@@ -344,17 +365,20 @@ export class LudoRenderer {
   }
 }
 
-export function renderDiePips(dieEl, value) {
-  const layouts = {
-    1: [4],
-    2: [0, 8],
-    3: [0, 4, 8],
-    4: [0, 2, 6, 8],
-    5: [0, 2, 4, 6, 8],
-    6: [0, 2, 3, 5, 6, 8]
+/**
+ * Sets rotation of a 3D 6-sided CSS cube die to reveal the requested value (1..6).
+ */
+export function setCubeDieFace(cubeEl, value, spinCycles = 0) {
+  const faceTargets = {
+    1: { x: 0, y: 0 },
+    2: { x: 0, y: -90 },
+    3: { x: -90, y: 0 },
+    4: { x: 90, y: 0 },
+    5: { x: 0, y: 90 },
+    6: { x: 0, y: 180 }
   };
-  const active = new Set(layouts[value] || [4]);
-  dieEl.innerHTML = Array.from({ length: 9 }, (_, i) =>
-    `<span class="pip ${active.has(i) ? 'on' : ''}"></span>`
-  ).join('');
+  const target = faceTargets[value] || faceTargets[1];
+  const rx = target.x + spinCycles * 360;
+  const ry = target.y + spinCycles * 360;
+  cubeEl.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
 }
