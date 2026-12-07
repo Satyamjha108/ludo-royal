@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Ludo Royal — A tactile tabletop Ludo game featuring smart AI opponents, step-by-step pawn physics, procedural Web Audio SFX, and 2–4 player modes. Built by Satyam Jha.">
+  <title>Ludo Royal · Tabletop Strategy Game</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true" hidden></canvas>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">👑</span>
+        <div>
+          <h1>Ludo Royal</h1>
+          <p class="brand-sub">Tactical Tabletop Edition</p>
+        </div>
+      </div>
+
+      <nav class="toolbar" aria-label="Game controls">
+        <button type="button" class="tool-btn primary" id="new-match-btn">New Match</button>
+        <button type="button" class="tool-btn" id="speed-btn" aria-pressed="false">▶ 1× Speed</button>
+        <button type="button" class="tool-btn" id="mute-btn" aria-pressed="false">🔊 Sound</button>
+        <button type="button" class="tool-btn" id="theme-btn">☀️ Classic Board</button>
+        <button type="button" class="tool-btn" id="rules-btn">Rules</button>
+      </nav>
+    </header>
+
+    <main class="arena">
+      <section class="board-stage" aria-label="Ludo game board">
+        <div class="board-frame">
+          <div class="ludo-board" id="ludo-board" role="region" aria-label="15 by 15 Ludo board"></div>
+        </div>
+      </section>
+
+      <aside class="hud-panel" aria-label="Match dashboard">
+        <div class="roster-grid">
+          <article class="roster-card" id="roster-0" data-color="red">
+            <div class="roster-head">
+              <span class="dot dot-red" aria-hidden="true"></span>
+              <span class="roster-name">Red</span>
+              <span class="roster-badge">YOU</span>
+            </div>
+            <div class="roster-foot">
+              <div class="roster-pips" aria-label="Token progress"></div>
+              <span class="roster-stat">0 cap · 0/4</span>
+            </div>
+          </article>
+
+          <article class="roster-card" id="roster-1" data-color="green">
+            <div class="roster-head">
+              <span class="dot dot-green" aria-hidden="true"></span>
+              <span class="roster-name">Emerald</span>
+              <span class="roster-badge">BOT</span>
+            </div>
+            <div class="roster-foot">
+              <div class="roster-pips" aria-label="Token progress"></div>
+              <span class="roster-stat">0 cap · 0/4</span>
+            </div>
+          </article>
+
+          <article class="roster-card" id="roster-2" data-color="yellow">
+            <div class="roster-head">
+              <span class="dot dot-yellow" aria-hidden="true"></span>
+              <span class="roster-name">Amber</span>
+              <span class="roster-badge">BOT</span>
+            </div>
+            <div class="roster-foot">
+              <div class="roster-pips" aria-label="Token progress"></div>
+              <span class="roster-stat">0 cap · 0/4</span>
+            </div>
+          </article>
+
+          <article class="roster-card" id="roster-3" data-color="blue">
+            <div class="roster-head">
+              <span class="dot dot-blue" aria-hidden="true"></span>
+              <span class="roster-name">Cobalt</span>
+              <span class="roster-badge">BOT</span>
+            </div>
+            <div class="roster-foot">
+              <div class="roster-pips" aria-label="Token progress"></div>
+              <span class="roster-stat">0 cap · 0/4</span>
+            </div>
+          </article>
+        </div>
+
+        <section class="control-dock" aria-label="Dice and move actions">
+          <div class="dice-pod">
+            <button type="button" class="dice-btn" id="dice-btn" data-color="red" aria-label="Roll dice">
+              <span class="die-face" id="die-face" aria-hidden="true"></span>
+            </button>
+            <span class="dice-hint" id="dice-hint">Roll (Space)</span>
+          </div>
+
+          <div class="action-pod">
+            <div class="status-banner" id="status-banner">Red's turn — Roll the die!</div>
+            <div class="token-tray" id="token-tray" role="group" aria-label="Movable pawns"></div>
+            <div class="roll-strip">
+              <span class="strip-label">Recent</span>
+              <div class="roll-history" id="roll-history"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="feed-card" aria-label="Match telemetry">
+          <div class="feed-head">
+            <h2>Match Feed</h2>
+            <span class="kbd-hint"><kbd>Space</kbd> Roll · <kbd>1–4</kbd> Pawn · <kbd>M</kbd> Mute</span>
+          </div>
+          <ul class="turn-log" id="turn-log"></ul>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="studio-footer">
+      <span>Crafted by <strong>Satyam Jha</strong></span>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/Satyamjha108" target="_blank" rel="noopener noreferrer">GitHub @Satyamjha108</a>
+    </footer>
+  </div>
+
+  <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Match Setup Dialog -->
+  <dialog id="setup-dialog" class="game-dialog" closedby="any" aria-labelledby="setup-title">
+    <div class="dialog-header">
+      <h1 id="setup-title">Configure Match</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-close" aria-label="Close setup">✕</button>
+      </form>
+    </div>
+
+    <div class="preset-row" role="group" aria-label="Quick presets">
+      <button type="button" class="preset-btn" data-preset="1v3">Solo vs 3 Bots</button>
+      <button type="button" class="preset-btn" data-preset="1v1">1v1 Duel</button>
+      <button type="button" class="preset-btn" data-preset="2p">2P Pass &amp; Play</button>
+      <button type="button" class="preset-btn" data-preset="4p">4P Party</button>
+    </div>
+
+    <form id="setup-form" class="setup-form">
+      <div class="seat-rows">
+        <div class="seat-row">
+          <span class="dot dot-red" aria-hidden="true"></span>
+          <label for="seat-name-0" class="visually-hidden">Red player name</label>
+          <input id="seat-name-0" type="text" maxlength="14" value="Red">
+          <label for="seat-type-0" class="visually-hidden">Red player type</label>
+          <select id="seat-type-0">
+            <option value="human">Human</option>
+            <option value="ai">Smart Bot</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <div class="seat-row">
+          <span class="dot dot-green" aria-hidden="true"></span>
+          <label for="seat-name-1" class="visually-hidden">Green player name</label>
+          <input id="seat-name-1" type="text" maxlength="14" value="Emerald">
+          <label for="seat-type-1" class="visually-hidden">Green player type</label>
+          <select id="seat-type-1">
+            <option value="human">Human</option>
+            <option value="ai" selected>Smart Bot</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <div class="seat-row">
+          <span class="dot dot-yellow" aria-hidden="true"></span>
+          <label for="seat-name-2" class="visually-hidden">Yellow player name</label>
+          <input id="seat-name-2" type="text" maxlength="14" value="Amber">
+          <label for="seat-type-2" class="visually-hidden">Yellow player type</label>
+          <select id="seat-type-2">
+            <option value="human">Human</option>
+            <option value="ai" selected>Smart Bot</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <div class="seat-row">
+          <span class="dot dot-blue" aria-hidden="true"></span>
+          <label for="seat-name-3" class="visually-hidden">Blue player name</label>
+          <input id="seat-name-3" type="text" maxlength="14" value="Cobalt">
+          <label for="seat-type-3" class="visually-hidden">Blue player type</label>
+          <select id="seat-type-3">
+            <option value="human">Human</option>
+            <option value="ai" selected>Smart Bot</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="toggle-option" for="rule-three-sixes">
+        <input type="checkbox" id="rule-three-sixes" checked>
+        <span>Classic 3-Sixes Rule (rolling three 6s in a row forfeits turn)</span>
+      </label>
+
+      <p class="form-error" id="setup-error" role="alert" hidden></p>
+
+      <div class="dialog-actions">
+        <button type="submit" class="tool-btn primary" autofocus>Start Match</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Rules Dialog -->
+  <dialog id="rules-dialog" class="game-dialog" closedby="any" aria-labelledby="rules-title">
+    <div class="dialog-header">
+      <h1 id="rules-title">How to Play Ludo Royal</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-close" aria-label="Close rules">✕</button>
+      </form>
+    </div>
+    <ul class="rules-list">
+      <li><strong>Deploy Pawns:</strong> Roll a <strong>6</strong> to bring a pawn out of your Home Yard onto your colored launch arrow.</li>
+      <li><strong>Bonus Rolls:</strong> Earn an immediate bonus roll whenever you roll a <strong>6</strong>, <strong>capture</strong> an opponent, or reach the <strong>Center Crown</strong>.</li>
+      <li><strong>Safe Stars:</strong> Colored launch squares and ★ Star tiles protect all pawns from capture.</li>
+      <li><strong>Captures:</strong> Landing on an opponent's pawn on a normal tile sends it back to its Yard.</li>
+      <li><strong>Exact Finish:</strong> You need the exact dice count to step into your colored Center Triangle. First player to get all 4 pawns home wins!</li>
+      <li><strong>Shortcuts:</strong> Press <kbd>Space</kbd> to roll, <kbd>1–4</kbd> to choose a highlighted pawn, and <kbd>M</kbd> to mute audio.</li>
+    </ul>
+    <div class="dialog-actions">
+      <form method="dialog">
+        <button type="submit" class="tool-btn primary" autofocus>Got It</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Victory Podium Dialog -->
+  <dialog id="victory-dialog" class="game-dialog" closedby="any" aria-labelledby="victory-headline">
+    <div class="dialog-header">
+      <h1 id="victory-headline">Victory!</h1>
+      <form method="dialog">
+        <button type="submit" class="icon-close" aria-label="Close podium">✕</button>
+      </form>
+    </div>
+    <table class="podium-table">
+      <caption>Final Match Standings</caption>
+      <thead>
+        <tr>
+          <th scope="col">Rank</th>
+          <th scope="col">Player</th>
+          <th scope="col">Home</th>
+          <th scope="col">Captures</th>
+          <th scope="col">Sixes</th>
+        </tr>
+      </thead>
+      <tbody id="podium-body"></tbody>
+    </table>
+    <div class="dialog-actions">
+      <button type="button" class="tool-btn" id="victory-setup-btn">Change Players</button>
+      <button type="button" class="tool-btn primary" id="rematch-btn" autofocus>Play Again</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
