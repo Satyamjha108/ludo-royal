@@ -1,6 +1,6 @@
-# Ludo Royal · Liquid Glass Edition
+# Ludo Royal · Liquid Glass Edition (v2.0)
 
-A modern, Apple Liquid Glass–inspired **Ludo** strategy web game engineered with vanilla HTML5, layered CSS, and modular ES6 JavaScript—featuring a true 3D tumbling cube die, step-by-step pawn hop physics, Quick & Classic modes, heuristic AI opponents, and a zero-asset procedural Web Audio synthesizer.
+A modern, Liquid Glass–inspired **Ludo** strategy web game engineered with vanilla HTML5, layered CSS, and modular ES6 JavaScript—featuring a true 3D tumbling cube die, step-by-step pawn hop physics, Quick / Classic / Rapid Start modes, 3-tier heuristic AI opponents, automatic match save & resume, and a zero-asset procedural Web Audio synthesizer with toggleable lounge music.
 
 **Live Demo:** [https://ludo-royal-game.netlify.app](https://ludo-royal-game.netlify.app)
 **Android App (.apk):** [Download Ludo Royal APK (v1.0.0)](https://github.com/Satyamjha108/ludo-royal/releases/download/v1.0.0/ludo-royal.apk) — *Lightweight offline Android build, zero permissions required.*
@@ -11,12 +11,12 @@ A modern, Apple Liquid Glass–inspired **Ludo** strategy web game engineered wi
 
 | Feature | Implementation |
 | :--- | :--- |
-| **Apple Liquid Glass UI** | Layered frosted-glass surfaces (`backdrop-filter: blur(28px) saturate(190%)`), specular rim bevels, drifting ambient mesh orbs, `linear()` spring physics, and **Dark Glass / Light Glass** themes. |
+| **Liquid Glass UI (3 Themes)** | Layered frosted-glass surfaces (`backdrop-filter: blur(28px) saturate(190%)`), specular rim bevels, drifting ambient mesh orbs, `linear()` spring physics, and **Dark Glass / Light Glass / Royal Gold** themes. |
 | **True 3D Cube Die** | 6-sided CSS 3D perspective die (`preserve-3d`) that physically tumbles across X/Y/Z axes onto the rolled face. |
-| **Quick & Classic Modes** | Play **Quick Match** (first to 2 pawns home) or **Classic** (all 4 pawns home), with **2, 3, or 4 Players** (*Solo vs 3 Bots*, *1v1 Duel*, *2P Pass & Play*, *4P Party*). |
-| **Tactical AI** | Heuristic evaluator (`chooseAIMove`) scoring finishes, captures, safe-star landings, yard exits, and threat evasion. |
-| **Visuals, Emotes & Stats** | 15×15 board with 4-triangle SVG center crown, numbered glowing pawns, ghost landing previews, capture micro-shake, quick reaction emotes, and persistent Career Stats (`localStorage`). |
-| **Procedural Audio** | Custom `SoundEngine` built on the Web Audio API (dice ticks, hop pops, capture impact, safe chime, victory chord). |
+| **Quick, Classic & Rapid Start** | Play **Quick Match** (first to 2 pawns home) or **Classic** (all 4 pawns home), optionally toggle **Rapid Start** (1 pawn pre-deployed per seat), and toggle **Auto-Move** for single-choice turns. |
+| **3-Tier Tactical AI** | Heuristic evaluator (`chooseAIMove`) with **Chill**, **Tactical**, and **Ruthless** difficulty modes scoring finishes, captures, safe-star landings, yard exits, and threat evasion. |
+| **KO Streaks & Match Save** | 15×15 board with 4-triangle SVG center crown, numbered glowing pawns, ghost landing previews, capture streak callouts (`DOUBLE KO!`, `STREAK!`), haptics, reaction emotes, Career Stats, and auto-saved mid-match resume (`localStorage`). |
+| **Procedural SFX & Lounge Loop** | Custom `SoundEngine` built on the Web Audio API (dice ticks, hop pops, capture impact, safe chime, victory chord, plus toggleable `🎵` ambient background loop). |
 
 ---
 

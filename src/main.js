@@ -3,6 +3,7 @@ import { LudoRenderer, setCubeDieFace } from './renderer.js';
 import { SoundEngine } from './audio.js';
 
 const CAREER_KEY = 'ludo_career_stats_v1';
+const SAVE_KEY = 'ludo_match_save_v2';
 
 class LudoApp {
   constructor() {
@@ -34,11 +35,14 @@ class LudoApp {
     this.aiTimer = null;
     this.spinCount = 0;
     this.fastMode = localStorage.getItem('ludo_fast') === 'true';
+    this.autoMoveSingle = localStorage.getItem('ludo_automove') !== 'false';
     this.career = this.loadCareerStats();
 
     this.initTheme();
     this.bindControls();
-    this.startNewMatch(this.loadSavedConfig());
+    if (!this.tryRestoreMatch()) {
+      this.startNewMatch(this.loadSavedConfig());
+    }
   }
 
   loadCareerStats() {
@@ -62,8 +66,12 @@ class LudoApp {
   }
 
   updateThemeBtn(theme) {
-    const btn = document.getElementById('theme-btn');
-    btn.textContent = theme === 'liquid-dark' ? '☀️ Light Glass' : '🌙 Dark Glass';
+    const labels = {
+      'liquid-dark': '☀️ Light Glass',
+      'liquid-light': '👑 Royal Gold',
+      'royal-gold': '🌙 Dark Glass'
+    };
+    document.getElementById('theme-btn').textContent = labels[theme] || '🌙 Dark Glass';
   }
 
   loadSavedConfig() {
@@ -76,8 +84,65 @@ class LudoApp {
     return {
       seats: DEFAULT_SEATS,
       threeSixesForfeit: true,
-      quickMode: false
+      quickMode: false,
+      rapidStart: false,
+      botDifficulty: 'tactical'
     };
+  }
+
+  saveMatchSnapshot() {
+    try {
+      if (this.engine.phase === 'GAME_OVER') {
+        localStorage.removeItem(SAVE_KEY);
+        return;
+      }
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        engine: this.engine.exportSnapshot(),
+        rollHistory: this.rollHistory.slice(0, 7)
+      }));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  tryRestoreMatch() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (!parsed?.engine || !this.engine.importSnapshot(parsed.engine)) return false;
+      this.rollHistory = Array.isArray(parsed.rollHistory) ? parsed.rollHistory : [];
+      this.rollHistoryEl.innerHTML = this.rollHistory
+        .map((item) => `<span class="roll-chip chip-${item.color}">${item.value}</span>`)
+        .join('');
+      setCubeDieFace(this.diceCube, this.engine.diceValue || 6, 0);
+      this.updateModePill();
+      this.renderer.buildBoard(this.engine.seats);
+      this.renderer.syncPositions(this.engine);
+      this.updateHUD();
+      this.pushLog('Resumed saved match.', 'system');
+
+      if (this.engine.phase === 'WAIT_MOVE' && this.engine.getActiveSeat().type === 'human') {
+        const moves = this.engine.getValidMoves();
+        const active = this.engine.getActiveSeat();
+        this.renderTokenChoices(moves, active);
+        this.renderer.syncPositions(this.engine, moves, (tIdx) => this.executeMove(tIdx));
+      } else {
+        this.maybeTriggerAI();
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  updateModePill() {
+    const modeLabel = this.engine.quickMode ? 'Quick (2 Pawns)' : 'Classic (4 Pawns)';
+    const flags = [
+      this.engine.rapidStart ? 'Rapid Start' : '',
+      this.engine.botDifficulty === 'ruthless' ? 'Ruthless AI' : this.engine.botDifficulty === 'chill' ? 'Chill AI' : ''
+    ].filter(Boolean);
+    document.getElementById('mode-pill').textContent = flags.length ? `${modeLabel} · ${flags.join(' · ')}` : `${modeLabel} · to Win`;
   }
 
   bindControls() {
@@ -106,8 +171,28 @@ class LudoApp {
     document.getElementById('mute-btn').addEventListener('click', () => {
       const muted = this.sound.toggleMute();
       this.syncMuteButton(muted);
+      this.syncMusicButton(this.sound.musicEnabled);
     });
     this.syncMuteButton(this.sound.muted);
+
+    const musicBtn = document.getElementById('music-btn');
+    musicBtn.addEventListener('click', () => {
+      const playing = this.sound.toggleMusic();
+      this.syncMusicButton(playing);
+      this.syncMuteButton(this.sound.muted);
+    });
+
+    const autoMoveBtn = document.getElementById('automove-btn');
+    const syncAutoMove = () => {
+      autoMoveBtn.setAttribute('aria-pressed', String(this.autoMoveSingle));
+      autoMoveBtn.textContent = this.autoMoveSingle ? '⚡ Auto On' : '✋ Auto Off';
+    };
+    syncAutoMove();
+    autoMoveBtn.addEventListener('click', () => {
+      this.autoMoveSingle = !this.autoMoveSingle;
+      localStorage.setItem('ludo_automove', String(this.autoMoveSingle));
+      syncAutoMove();
+    });
 
     const speedBtn = document.getElementById('speed-btn');
     speedBtn.setAttribute('aria-pressed', String(this.fastMode));
@@ -120,7 +205,9 @@ class LudoApp {
     });
 
     document.getElementById('theme-btn').addEventListener('click', () => {
-      const next = document.documentElement.dataset.theme === 'liquid-dark' ? 'liquid-light' : 'liquid-dark';
+      const order = ['liquid-dark', 'liquid-light', 'royal-gold'];
+      const cur = document.documentElement.dataset.theme || 'liquid-dark';
+      const next = order[(order.indexOf(cur) + 1) % order.length];
       document.documentElement.dataset.theme = next;
       localStorage.setItem('ludo_theme', next);
       this.updateThemeBtn(next);
@@ -156,7 +243,9 @@ class LudoApp {
       const config = {
         seats,
         threeSixesForfeit: document.getElementById('rule-three-sixes').checked,
-        quickMode: document.getElementById('rule-quick-mode').checked
+        quickMode: document.getElementById('rule-quick-mode').checked,
+        rapidStart: document.getElementById('rule-rapid-start').checked,
+        botDifficulty: document.getElementById('bot-difficulty').value
       };
       localStorage.setItem('ludo_config', JSON.stringify(config));
       this.setupDialog.close('start');
@@ -242,6 +331,21 @@ class LudoApp {
     btn.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
   }
 
+  syncMusicButton(playing) {
+    const btn = document.getElementById('music-btn');
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', String(Boolean(playing)));
+    btn.setAttribute('aria-label', playing ? 'Pause ambient music' : 'Play ambient music');
+  }
+
+  vibrate(pattern) {
+    try {
+      navigator.vibrate?.(pattern);
+    } catch {
+      // ignore unsupported
+    }
+  }
+
   applySetupPreset(preset) {
     const map = {
       '1v3': ['human', 'ai', 'ai', 'ai'],
@@ -263,25 +367,27 @@ class LudoApp {
     });
     document.getElementById('rule-three-sixes').checked = this.engine.threeSixesForfeit;
     document.getElementById('rule-quick-mode').checked = this.engine.quickMode;
+    document.getElementById('rule-rapid-start').checked = this.engine.rapidStart;
+    document.getElementById('bot-difficulty').value = this.engine.botDifficulty;
     document.getElementById('setup-error').hidden = true;
   }
 
   startNewMatch(config) {
     clearTimeout(this.aiTimer);
+    localStorage.removeItem(SAVE_KEY);
     this.engine.configure(config);
     this.rollHistory = [];
     this.logList.innerHTML = '';
     this.rollHistoryEl.innerHTML = '';
     setCubeDieFace(this.diceCube, 6, 0);
 
-    document.getElementById('mode-pill').textContent = this.engine.quickMode
-      ? 'Quick Mode · 2 Pawns to Win'
-      : 'Classic · 4 Pawns to Win';
+    this.updateModePill();
 
     this.renderer.buildBoard(this.engine.seats);
     this.renderer.syncPositions(this.engine);
     this.updateHUD();
-    this.pushLog(`New ${this.engine.quickMode ? 'Quick' : 'Classic'} match started.`, 'system');
+    this.saveMatchSnapshot();
+    this.pushLog(`New ${this.engine.quickMode ? 'Quick' : 'Classic'}${this.engine.rapidStart ? ' · Rapid Start' : ''} match started.`, 'system');
     this.maybeTriggerAI();
   }
 
@@ -379,12 +485,14 @@ class LudoApp {
 
     if (roll.forfeitedThreeSixes) {
       this.sound.noMoves();
+      this.vibrate([30, 40, 30]);
       this.renderer.spawnEmote(active.id, '😵');
       this.setStatus(`${active.name} rolled three 6s in a row — turn forfeited!`);
       this.pushLog(`${active.name} rolled 6-6-6 (turn lost).`, active.color);
       await this.pause(this.fastMode ? 480 : 850);
       this.engine.advanceTurn();
       this.updateHUD();
+      this.saveMatchSnapshot();
       this.maybeTriggerAI();
       return;
     }
@@ -396,6 +504,7 @@ class LudoApp {
       await this.pause(this.fastMode ? 380 : 720);
       this.engine.advanceTurn();
       this.updateHUD();
+      this.saveMatchSnapshot();
       this.maybeTriggerAI();
       return;
     }
@@ -409,11 +518,13 @@ class LudoApp {
       return;
     }
 
-    if (roll.validMoves.length === 1 || allInYard) {
+    if (this.autoMoveSingle && (roll.validMoves.length === 1 || allInYard)) {
       await this.pause(this.fastMode ? 110 : 200);
       await this.executeMove(roll.validMoves[0].tokenIdx);
       return;
     }
+
+    this.saveMatchSnapshot();
 
     this.setStatus(`${active.name} rolled ${roll.value} — pick a glowing pawn (1–4)`);
     this.renderTokenChoices(roll.validMoves, active);
@@ -464,9 +575,12 @@ class LudoApp {
 
     if (result.captured.length > 0) {
       this.sound.capture();
+      this.vibrate([40, 30, 65]);
       this.renderer.shakeBoard();
       this.renderer.spawnImpactRing(destCoords, 'capture');
-      this.renderer.spawnBoardCallout(destCoords, '💥 CAPTURE!', 'capture');
+      const streak = this.engine.stats[seat.id].captureStreak || 1;
+      const callout = streak >= 3 ? `👑 ${streak}× STREAK!` : streak === 2 ? '⚡ DOUBLE KO!' : '💥 CAPTURE!';
+      this.renderer.spawnBoardCallout(destCoords, callout, 'capture');
       this.renderer.spawnEmote(seat.id, '🔥');
       result.captured.forEach((c) => this.renderer.spawnEmote(c.playerIdx, '😱'));
       const victims = result.captured.map((c) => this.engine.seats[c.playerIdx].name).join(', ');
@@ -474,6 +588,7 @@ class LudoApp {
       this.pushLog(`${seat.name} captured ${victims} (+bonus roll)!`, seat.color);
     } else if (result.reachedHome) {
       this.sound.homeGoal();
+      this.vibrate(45);
       this.renderer.spawnImpactRing(destCoords, 'home');
       this.renderer.spawnBoardCallout(destCoords, '👑 HOME!', 'home');
       this.renderer.spawnEmote(seat.id, '😎');
@@ -494,6 +609,8 @@ class LudoApp {
 
     if (result.matchOver) {
       this.sound.victory();
+      this.vibrate([50, 40, 80, 40, 120]);
+      localStorage.removeItem(SAVE_KEY);
       this.recordMatchOutcome();
       this.updateHUD();
       this.showVictoryModal();
@@ -502,12 +619,14 @@ class LudoApp {
 
     if (result.bonusTurn) {
       this.updateHUD();
+      this.saveMatchSnapshot();
       this.setStatus(`Bonus roll for ${seat.name}!`);
       this.maybeTriggerAI();
     } else {
       await this.pause(this.fastMode ? 200 : 350);
       this.engine.advanceTurn();
       this.updateHUD();
+      this.saveMatchSnapshot();
       this.maybeTriggerAI();
     }
   }

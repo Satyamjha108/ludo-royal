@@ -59,7 +59,7 @@ export class LudoEngine {
     this.configure(config);
   }
 
-  configure({ seats, threeSixesForfeit = true, quickMode = false } = {}) {
+  configure({ seats, threeSixesForfeit = true, quickMode = false, rapidStart = false, botDifficulty = 'tactical' } = {}) {
     const sourceSeats = seats || DEFAULT_SEATS;
     this.seats = sourceSeats.map((s, idx) => ({
       id: idx,
@@ -77,23 +77,23 @@ export class LudoEngine {
 
     this.threeSixesForfeit = Boolean(threeSixesForfeit);
     this.quickMode = Boolean(quickMode);
+    this.rapidStart = Boolean(rapidStart);
+    this.botDifficulty = ['chill', 'tactical', 'ruthless'].includes(botDifficulty) ? botDifficulty : 'tactical';
     this.winGoalCount = this.quickMode ? 2 : 4;
     this.reset();
   }
 
   reset() {
-    this.tokens = [
-      [-1, -1, -1, -1],
-      [-1, -1, -1, -1],
-      [-1, -1, -1, -1],
-      [-1, -1, -1, -1]
-    ];
+    this.tokens = [0, 1, 2, 3].map((id) =>
+      this.rapidStart && this.seats[id]?.type !== 'off' ? [0, -1, -1, -1] : [-1, -1, -1, -1]
+    );
     this.stats = [0, 1, 2, 3].map(() => ({
       rolls: 0,
       sixes: 0,
       captures: 0,
       lost: 0,
-      finished: 0
+      finished: 0,
+      captureStreak: 0
     }));
     this.currentSeatPos = 0;
     this.currentPlayer = this.activeSeatIds[0];
@@ -102,6 +102,47 @@ export class LudoEngine {
     this.consecutiveSixes = 0;
     this.rankings = [];
     this.turnCount = 0;
+  }
+
+  exportSnapshot() {
+    return {
+      v: 2,
+      seats: this.seats,
+      threeSixesForfeit: this.threeSixesForfeit,
+      quickMode: this.quickMode,
+      rapidStart: this.rapidStart,
+      botDifficulty: this.botDifficulty,
+      tokens: this.tokens.map((row) => [...row]),
+      stats: this.stats.map((st) => ({ ...st })),
+      currentSeatPos: this.currentSeatPos,
+      currentPlayer: this.currentPlayer,
+      diceValue: this.diceValue,
+      phase: this.phase === 'ANIMATING' ? 'WAIT_ROLL' : this.phase,
+      consecutiveSixes: this.consecutiveSixes,
+      rankings: [...this.rankings],
+      turnCount: this.turnCount
+    };
+  }
+
+  importSnapshot(snap) {
+    if (!snap || snap.v !== 2 || !Array.isArray(snap.tokens)) return false;
+    this.configure({
+      seats: snap.seats,
+      threeSixesForfeit: snap.threeSixesForfeit,
+      quickMode: snap.quickMode,
+      rapidStart: snap.rapidStart,
+      botDifficulty: snap.botDifficulty
+    });
+    this.tokens = snap.tokens.map((row) => [...row]);
+    this.stats = snap.stats.map((st) => ({ captureStreak: 0, ...st }));
+    this.currentSeatPos = snap.currentSeatPos ?? 0;
+    this.currentPlayer = snap.currentPlayer ?? this.activeSeatIds[0];
+    this.diceValue = snap.diceValue ?? 0;
+    this.phase = snap.phase === 'GAME_OVER' ? 'GAME_OVER' : snap.phase === 'WAIT_MOVE' ? 'WAIT_MOVE' : 'WAIT_ROLL';
+    this.consecutiveSixes = snap.consecutiveSixes ?? 0;
+    this.rankings = Array.isArray(snap.rankings) ? [...snap.rankings] : [];
+    this.turnCount = snap.turnCount ?? 0;
+    return true;
   }
 
   getActiveSeat() {
@@ -213,6 +254,12 @@ export class LudoEngine {
       }
     }
 
+    if (captured.length > 0) {
+      this.stats[playerIdx].captureStreak = (this.stats[playerIdx].captureStreak || 0) + captured.length;
+    } else {
+      this.stats[playerIdx].captureStreak = 0;
+    }
+
     const reachedHome = to === 56;
     if (reachedHome) {
       this.stats[playerIdx].finished += 1;
@@ -282,6 +329,12 @@ export class LudoEngine {
     if (valid.length === 0) return null;
     if (valid.length === 1) return valid[0].tokenIdx;
 
+    if (this.botDifficulty === 'chill' && Math.random() < 0.35) {
+      return valid[Math.floor(Math.random() * valid.length)].tokenIdx;
+    }
+
+    const ruthlessWeight = this.botDifficulty === 'ruthless' ? 1.4 : 1.0;
+
     const countThreatsAt = (trackIdx) => {
       if (trackIdx === null || SAFE_TRACK_INDICES.has(trackIdx)) return 0;
       let threats = 0;
@@ -305,12 +358,12 @@ export class LudoEngine {
       let score = 0;
       const { from, to } = move;
 
-      if (to === 56) score += 140;
+      if (to === 56) score += 145 * ruthlessWeight;
 
-      if (from <= 50 && to > 50 && to < 56) score += 75;
-      else if (to > 50) score += 32 + to * 0.5;
+      if (from <= 50 && to > 50 && to < 56) score += 82 * ruthlessWeight;
+      else if (to > 50) score += 34 + to * 0.55;
 
-      if (from === -1 && to === 0) score += 62;
+      if (from === -1 && to === 0) score += 66;
 
       if (to >= 0 && to <= 50) {
         const destTrack = this.getTrackIndex(playerIdx, to);
@@ -320,27 +373,28 @@ export class LudoEngine {
             for (let e = 0; e < 4; e++) {
               const oppState = this.tokens[oppId][e];
               if (oppState >= 0 && oppState <= 50 && this.getTrackIndex(oppId, oppState) === destTrack) {
-                score += 115 + oppState * 0.6;
+                score += (120 + oppState * 0.75) * ruthlessWeight;
               }
             }
           }
         } else {
-          score += 48;
+          score += 50 * ruthlessWeight;
         }
 
-        score -= countThreatsAt(destTrack) * 22;
+        // Ruthless bots also stack pairs on non-safe tiles carefully or flee high-value pawns
+        score -= countThreatsAt(destTrack) * (22 * ruthlessWeight + to * 0.25);
       }
 
       if (from >= 0 && from <= 50) {
         const srcTrack = this.getTrackIndex(playerIdx, from);
         if (SAFE_TRACK_INDICES.has(srcTrack)) {
-          score -= 14;
+          score -= 15 * ruthlessWeight;
         } else {
-          score += countThreatsAt(srcTrack) * 18;
+          score += countThreatsAt(srcTrack) * (18 * ruthlessWeight);
         }
       }
 
-      score += Math.max(0, to) * 0.45 + Math.random() * 0.5;
+      score += Math.max(0, to) * 0.45 + Math.random() * (this.botDifficulty === 'chill' ? 14 : 0.4);
 
       if (score > bestScore) {
         bestScore = score;
