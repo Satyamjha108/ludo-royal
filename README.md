@@ -7,6 +7,12 @@ A modern, Liquid Glass–inspired **Ludo** strategy web game engineered with van
 
 ---
 
+## Screenshots & Gameplay
+
+![Gameplay Demo](assets/demo.gif)
+
+---
+
 ## Highlights & Game Architecture
 
 | Feature | Implementation |
@@ -32,13 +38,14 @@ A modern, Liquid Glass–inspired **Ludo** strategy web game engineered with van
 
 - **Frontend:** Semantic HTML5 (`<dialog>`, landmarks), Layered Modern CSS (`@layer`, `@starting-style`, `linear()` springs, 3D transforms), ES6 Modules
 - **Audio & VFX:** Web Audio API procedural synthesis + HTML5 `<canvas>` confetti
-- **Hosting:** Netlify (`netlify.toml` security headers + atomic deploy)
+- **Hosting:** GitHub Pages (Primary) & Netlify (`netlify.toml` config included)
 
 ---
 
 ## Project Structure
 
 ```text
+├── android/          # Android APK wrapper / WebView build
 ├── index.html
 ├── styles.css
 ├── favicon.svg
