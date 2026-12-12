@@ -277,7 +277,7 @@ class LudoApp {
       if (document.querySelector('dialog[open]')) return;
       if (e.target.closest('input, select, textarea')) return;
 
-      if (e.code === 'Space') {
+      if (e.code === 'Space' || (e.code === 'Enter' && !e.target.closest('button'))) {
         if (this.engine.phase === 'WAIT_ROLL' && this.engine.getActiveSeat().type === 'human') {
           e.preventDefault();
           this.handleRollClick();
